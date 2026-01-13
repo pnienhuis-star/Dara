@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dara – Nigerian Strategy Game</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f4f4;
+  text-align: center;
+}
+#board {
+  display: grid;
+  grid-template-columns: repeat(6, 60px);
+  grid-template-rows: repeat(5, 60px);
+  gap: 4px;
+  margin: 20px auto;
+}
+.cell {
+  width: 60px;
+  height: 60px;
+  background: #d2a679;
+  border: 2px solid #6b4f2a;
+  cursor: pointer;
+}
+.black { background: black; border-radius: 50%; }
+.white { background: white; border-radius: 50%; }
+.selected { outline: 4px solid red; }
+#controls {
+  margin-top: 10px;
+}
+</style>
+</head>
+<body>
+
+<h1>Dara</h1>
+<p>Traditional Nigerian Strategy Game</p>
+
+<div id="controls">
+Difficulty:
+<select id="difficulty">
+  <option value="easy">Easy</option>
+  <option value="medium">Medium</option>
+  <option value="hard">Hard</option>
+</select>
+<button onclick="resetGame()">Restart</button>
+</div>
+
+<div id="board"></div>
+<p id="status"></p>
+
+<script>
+const ROWS = 5, COLS = 6;
+let board, phase, turn, selected;
+let piecesPlaced;
+
+const boardDiv = document.getElementById("board");
+const statusP = document.getElementById("status");
+
+function resetGame() {
+  board = Array.from({length: ROWS}, () => Array(COLS).fill(null));
+  phase = "placement";
+  turn = "black";
+  selected = null;
+  piecesPlaced = { black: 0, white: 0 };
+  drawBoard();
+  updateStatus();
+}
+resetGame();
+
+function drawBoard() {
+  boardDiv.innerHTML = "";
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      if (board[r][c]) cell.classList.add(board[r][c]);
+      if (selected && selected.r === r && selected.c === c)
+        cell.classList.add("selected");
+      cell.onclick = () => handleClick(r, c);
+      boardDiv.appendChild(cell);
+    }
+  }
+}
+
+function updateStatus() {
+  statusP.textContent =
+    `${turn.toUpperCase()} to move — ${phase} phase`;
+}
+
+function handleClick(r, c) {
+  if (turn !== "black") return;
+
+  if (phase === "placement") {
+    if (!board[r][c]) placePiece(r, c);
+  } else {
+    if (selected) {
+      if (isAdjacent(selected, {r,c}) && !board[r][c]) {
+        movePiece(selected, {r,c});
+        selected = null;
+      } else selected = null;
+    } else if (board[r][c] === "black") {
+      selected = {r,c};
+    }
+  }
+  drawBoard();
+}
+
+function placePiece(r,c) {
+  board[r][c] = turn;
+  piecesPlaced[turn]++;
+  nextTurn();
+}
+
+function movePiece(from, to) {
+  board[to.r][to.c] = turn;
+  board[from.r][from.c] = null;
+  if (checkThree(turn)) captureOpponent();
+  nextTurn();
+}
+
+function nextTurn() {
+  if (phase === "placement" &&
+      piecesPlaced.black === 12 &&
+      piecesPlaced.white === 12)
+    phase = "movement";
+
+  turn = turn === "black" ? "white" : "black";
+  drawBoard();
+  updateStatus();
+
+  if (turn === "white") setTimeout(aiMove, 400);
+}
+
+function isAdjacent(a,b) {
+  return Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
+}
+
+function checkThree(player) {
+  const dirs = [[1,0],[0,1]];
+  for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++)
+    for (let [dr,dc] of dirs) {
+      if (
+        board[r]?.[c]===player &&
+        board[r+dr]?.[c+dc]===player &&
+        board[r+2*dr]?.[c+2*dc]===player
+      ) return true;
+    }
+  return false;
+}
+
+function captureOpponent() {
+  const opp = turn==="black"?"white":"black";
+  for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++)
+    if (board[r][c]===opp) {
+      board[r][c]=null;
+      return;
+    }
+}
+
+function aiMove() {
+  const diff = document.getElementById("difficulty").value;
+  if (phase === "placement") {
+    let empties=[];
+    for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++)
+      if (!board[r][c]) empties.push({r,c});
+    const m = empties[Math.floor(Math.random()*empties.length)];
+    placePiece(m.r,m.c);
+  } else {
+    const moves = getAllMoves("white");
+    if (!moves.length) {
+      statusP.textContent="BLACK WINS!";
+      return;
+    }
+    let move = moves[Math.floor(Math.random()*moves.length)];
+    movePiece(move.from, move.to);
+  }
+}
+
+function getAllMoves(player) {
+  let moves=[];
+  for (let r=0;r<ROWS;r++) for (let c=0;c<COLS;c++)
+    if (board[r][c]===player)
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr,dc])=>{
+        let nr=r+dr,nc=c+dc;
+        if (board[nr]?.[nc]===null)
+          moves.push({from:{r,c},to:{r:nr,c:nc}});
+      });
+  return moves;
+}
+</script>
+</body>
+</html>
